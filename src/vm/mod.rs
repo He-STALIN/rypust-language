@@ -1,6 +1,7 @@
 #![allow(non_camel_case_types, unused)]
 use std::collections::HashMap;
 use std::io::{self, Write};
+use std::ptr::null;
 
 pub mod types;
 use types::intType;
