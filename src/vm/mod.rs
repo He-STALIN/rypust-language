@@ -1,21 +1,46 @@
 #![allow(non_camel_case_types, unused)]
-use std::collections::HashMap;
-use std::io::{self, Write};
-use std::ptr::null;
+use std::{
+    collections::HashMap,
+    ptr::null,
+    io::{
+        self,
+        Write
+    },
+    sync::{
+        Arc,
+        RwLock
+    }
+};
 
 pub mod types;
-use types::intType;
-use rypust::raiseErr;
-use rypust::error::{RUNTIME_ERR, SYNTAX_ERR, TYPE_ERR, VALUE_ERR};
-use crate::parser::ast::{Expr, Stmt};
 use crate::lexer::token::Token;
+use types::{
+    RypustType,
+    intType,
+    strType,
+    boolType,
+    floatType
+};
+use rypust::{
+    raiseErr,
+    error::{
+        RUNTIME_ERR,
+        SYNTAX_ERR,
+        TYPE_ERR,
+        VALUE_ERR
+    }
+};
+use crate::parser::ast::{
+    Expr,
+    Stmt
+};
 
 #[derive(Debug, Clone)]
 pub enum Value {
-    intObject(i64),
-    floatObject(f64),
-    strObject(String),
-    boolObject(bool),
+    intObject(Arc<RwLock<intType>>),
+    floatObject(Arc<RwLock<floatType>>),
+    strObject(Arc<RwLock<strType>>),
+    boolObject(Arc<RwLock<boolType>>),
     NoneObject
 }
 
@@ -51,8 +76,8 @@ impl VM {
                 Stmt::If { condition, then_branch, else_branch } => {
                     let cond_val = self.eval(condition);
                     let is_true = match cond_val {
-                        Value::boolObject(b) => b,
-                        Value::intObject(n) => n != 0,
+                        Value::boolObject(b) => b.read().unwrap().value,
+                        Value::intObject(n) => n.read().unwrap().to_bool(),
                         Value::NoneObject => false,
                         _ => true
                     };
@@ -69,8 +94,8 @@ impl VM {
                         
                         //? check to true
                         let is_true = match cond_val {
-                            Value::boolObject(b) => b,
-                            Value::intObject(n) => n != 0,
+                            Value::boolObject(b) => b.read().unwrap().value,
+                            Value::intObject(n) => n.read().unwrap().to_bool(),
                             Value::NoneObject => false,
                             _ => true,
                         };
@@ -97,10 +122,10 @@ impl VM {
     /// evaluate the code block
     pub fn eval(&mut self, expr: &Expr) -> Value {
         match expr {
-            Expr::Str(s) => Value::strObject(s.clone()),
-            Expr::Number(n) => Value::intObject(*n),
-            Expr::Float(f) => Value::floatObject(*f),
-            Expr::Bool(b) => Value::boolObject(*b),
+            Expr::Str(s) => Value::strObject(Arc::new(RwLock::new(strType { value: s.clone() }))),
+            Expr::Number(n) => Value::intObject(Arc::new(RwLock::new(intType{ value: *n }))),
+            Expr::Float(f) => Value::floatObject(Arc::new(RwLock::new(floatType { value: *f }))),
+            Expr::Bool(b) => Value::boolObject(Arc::new(RwLock::new(boolType { value: *b }))),
             Expr::Call { callee, args } => {
                 if let Expr::Ident(name) = &**callee {
                     match name.as_str() { //? parse function name
@@ -109,10 +134,10 @@ impl VM {
                                 // Рекурсивно вычисляем каждый аргумент
                                 let val = self.eval(arg);
                                 match val {
-                                    Value::intObject(n) => print!("{}", n),
-                                    Value::floatObject(f) => print!("{:.1}", f),
-                                    Value::strObject(s) => print!("{}", s),
-                                    Value::boolObject(b) => print!("{}", b),
+                                    Value::intObject(n) => print!("{}", n.read().unwrap().value),
+                                    Value::floatObject(f) => print!("{:.1}", f.read().unwrap().value),
+                                    Value::strObject(s) => print!("{}", s.read().unwrap().value),
+                                    Value::boolObject(b) => print!("{}", b.read().unwrap().value),
                                     Value::NoneObject => print!("Null"),
                                 }
                             }
@@ -127,25 +152,25 @@ impl VM {
                                 let prompt = self.eval(&args[0]);
                                 match prompt {
                                     Value::NoneObject => print!(""),
-                                    Value::boolObject(b) => print!("{}", b),
-                                    Value::intObject(n) => print!("{}", n),
-                                    Value::floatObject(f) => print!("{:.1}", f),
-                                    Value::strObject(s) => print!("{}", s),
+                                    Value::boolObject(b) => print!("{}", b.read().unwrap().value),
+                                    Value::intObject(n) => print!("{}", n.read().unwrap().value),
+                                    Value::floatObject(f) => print!("{:.1}", f.read().unwrap().value),
+                                    Value::strObject(s) => print!("{}", s.read().unwrap().value),
                                 }
                                 io::stdout().flush().unwrap();
                             }
                             let mut input = String::new();
                             let _ = io::stdin().read_line(&mut input);
-                            return Value::strObject(input.trim().to_string());
+                            return Value::strObject(Arc::new(RwLock::new(strType { value: input.trim().to_string() })));
                         },
                         "type" => {
                             let obj = self.eval(&args[0]);
                             match obj {
-                                Value::boolObject(_) => return Value::strObject("<class 'bool'>".to_string()),
-                                Value::floatObject(_) => return Value::strObject("<class 'float'>".to_string()),
-                                Value::intObject(_) => return Value::strObject("<class 'int'>".to_string()),
-                                Value::strObject(_) => return Value::strObject("<class 'str'>".to_string()),
-                                Value::NoneObject => return Value::strObject("<class 'NoneType'>".to_string()),
+                                Value::boolObject(_) => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'bool'>".to_string() }))),
+                                Value::floatObject(_) => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'float'>".to_string() }))),
+                                Value::intObject(_) => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'int'>".to_string() }))),
+                                Value::strObject(_) => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'str'>".to_string() }))),
+                                Value::NoneObject => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'NoneType'>".to_string() }))),
                                 _ => {raiseErr!(TYPE_ERR, "Unknown object type");}
                             }
                         },
@@ -153,12 +178,12 @@ impl VM {
                             let obj = self.eval(&args[0]);
                             match obj { //? matching with types
                                 Value::intObject(n) => return Value::intObject(n),
-                                Value::floatObject(f) => return Value::intObject(f as i64),
-                                Value::boolObject(b) => return Value::intObject(b as i64),
+                                Value::floatObject(f) => return Value::intObject(Arc::new(RwLock::new(intType { value: f.read().unwrap().to_int() }))),
+                                Value::boolObject(b) => return Value::intObject(Arc::new(RwLock::new(intType { value: b.read().unwrap().to_int() }))),
                                 Value::NoneObject => { raiseErr!(VALUE_ERR, "Cannot convert type `None` to `int`"); },
                                 Value::strObject(s) => {
-                                    match s.parse::<i64>() {
-                                        Ok(num) => return Value::intObject(num),
+                                    match s.read().unwrap().value.parse::<i64>() {
+                                        Ok(num) => return Value::intObject(Arc::new(RwLock::new(intType { value: num }))),
                                         Err(_) => { raiseErr!(VALUE_ERR, "Cannot convert to 'int': object have unsupported symbols");}
                                     }
                                 }
@@ -167,23 +192,23 @@ impl VM {
                         "str" => {
                             let obj = self.eval(&args[0]);
                             match obj {
-                                Value::intObject(n) => return Value::strObject(n.to_string()),
-                                Value::boolObject(b) => return Value::strObject(b.to_string()),
-                                Value::floatObject(f) => return Value::strObject(f.to_string()),
+                                Value::intObject(n) => return Value::strObject(Arc::new(RwLock::new(strType { value: n.read().unwrap().to_str() }))),
+                                Value::boolObject(b) => return Value::strObject(Arc::new(RwLock::new(strType { value: b.read().unwrap().to_str() }))),
+                                Value::floatObject(f) => return Value::strObject(Arc::new(RwLock::new(strType { value: f.read().unwrap().to_str() }))),
                                 Value::strObject(s) => return Value::strObject(s), //? re-pack value
-                                Value::NoneObject => return Value::strObject("None".to_string()),
+                                Value::NoneObject => return Value::strObject(Arc::new(RwLock::new(strType { value: "None".to_string() }))),
                             }
                         },
                         "float" => {
                             let obj = self.eval(&args[0]);
                             match obj {
                                 Value::floatObject(f) => return Value::floatObject(f),
-                                Value::intObject(n) => return Value::floatObject(n as f64),
-                                Value::boolObject(b) => return Value::floatObject((b as i64) as f64), //? first bool to int, after to float
+                                Value::intObject(n) => return Value::floatObject(Arc::new(RwLock::new(floatType { value: n.read().unwrap().to_float() }))),
+                                Value::boolObject(b) => return Value::floatObject(Arc::new(RwLock::new(floatType { value: b.read().unwrap().to_float() }))), //? first bool to int, after to float
                                 Value::NoneObject => {raiseErr!(VALUE_ERR, "Cannot convert `None` to `float`"); },
                                 Value::strObject(s) => {
-                                    match s.parse::<f64>() {
-                                        Ok(f) => return Value::floatObject(f),
+                                    match s.read().unwrap().value.parse::<f64>() {
+                                        Ok(f) => return Value::floatObject(Arc::new(RwLock::new(floatType { value: f }))),
                                         Err(_) => {raiseErr!(VALUE_ERR, "Cannot convert to 'float': object have unsupported symbols");}
                                     }
                                 },
@@ -222,15 +247,17 @@ impl VM {
                 let right_var = self.eval(right);
 
                 if let (Value::intObject(l), Value::intObject(r)) = (&left_var, &right_var) {
+                    let l_op = l.read().unwrap();
+                    let r_op = r.read().unwrap();
                     match op {
-                        Token::Plus => Value::intObject(l + r),
-                        Token::Minus => Value::intObject(l - r),
-                        Token::Star => Value::intObject(l * r),
-                        Token::Slash => Value::intObject(l / r),
-                        Token::Lessthan => Value::boolObject(l < r),
-                        Token::Morethan => Value::boolObject(l > r),
-                        Token::Eq => Value::boolObject(l == r),
-                        Token::NotEq => Value::boolObject(l != r),
+                        Token::Plus => Value::intObject(Arc::new(RwLock::new(l_op.__add__(&r_op)))),
+                        Token::Minus => Value::intObject(Arc::new(RwLock::new(l_op.__subtract__(&r_op)))),
+                        Token::Star => Value::intObject(Arc::new(RwLock::new(l_op.__multiple__(&r_op)))),
+                        Token::Slash => Value::intObject(Arc::new(RwLock::new(l_op.__division__(&r_op)))),
+                        Token::Lessthan => Value::boolObject(Arc::new(RwLock::new(boolType { value: l_op.__lessth__(&r_op) }))),
+                        Token::Morethan => Value::boolObject(Arc::new(RwLock::new(boolType { value: l_op.__moreth__(&r_op) }))),
+                        Token::Eq => Value::boolObject(Arc::new(RwLock::new(boolType { value: l_op.__eq__(&*r_op as &dyn RypustType) }))),
+                        Token::NotEq => Value::boolObject(Arc::new(RwLock::new(boolType { value: l_op.__noteq__(&*r_op as &dyn RypustType) }))),
                         _ => { raiseErr!(SYNTAX_ERR, "Unknown binary operator: {:?}", op); },
                     }
                 } else {
@@ -247,13 +274,13 @@ impl VM {
             },
             Expr::Ident(name) => {
                 match &**name {
-                    "int" => return Value::strObject("<class 'int'>".to_string()),
-                    "str" => return Value::strObject("<class 'str'>".to_string()),
-                    "float" => return Value::strObject("<class 'float'>".to_string()),
-                    "bool" => return Value::strObject("<class 'bool'>".to_string()),
-                    "None" => return Value::strObject("<class 'NoneType'>".to_string()),
-                    "list" => return Value::strObject("<class 'list'>".to_string()),
-                    "dict" => return Value::strObject("<class 'dict'>".to_string()),
+                    "int" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'int'>".to_string() }))),
+                    "str" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'str'>".to_string() }))),
+                    "float" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'float'>".to_string() }))),
+                    "bool" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'bool'>".to_string() }))),
+                    "None" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'NoneType'>".to_string() }))),
+                    "list" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'list'>".to_string() }))),
+                    "dict" => return Value::strObject(Arc::new(RwLock::new(strType { value: "<class 'dict'>".to_string() }))),
                     _ => {
                         if self.variables.contains_key(name) {
                             return self.variables.get(name).cloned().unwrap_or(Value::NoneObject);

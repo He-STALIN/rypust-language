@@ -1,9 +1,10 @@
 [package]
 name = "rypust"
-version = "0.6.15"
+version = "0.6.16"
 authors = [
     "He-STALIN <\x1b]8;;https://github.com/He-STALIN\x1B\\GitHub\x1B]8;;\x1b\\>",
 ]
 edition = "2024"
 
 [dependencies]
+dark-light = "3.0.0"

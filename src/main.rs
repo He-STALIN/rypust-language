@@ -1,17 +1,32 @@
-use std::env;
-use std::fs;
-use std::io::Write;
-use std::io::stdout;
+use std::{
+    env,
+    fs,
+    io::{
+        Write,
+        stdout
+    }
+};
 
 mod parser;
 mod lexer;
 mod vm;
-use lexer::Lexer;
-use rypust::{raiseErr, parse_args};
-use rypust::error::RUNTIME_ERR;
-use crate::lexer::token::Token;
-use crate::parser::Parser;
-use crate::vm::{Value, VM};
+use rypust::{
+    raiseErr,
+    parse_args,
+    error::{
+        RUNTIME_ERR
+    }
+};
+use lexer::{
+    Lexer,
+    token::Token
+};
+use parser::Parser;
+use vm::{
+    Value,
+    VM,
+    types::RypustType
+};
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -74,9 +89,9 @@ fn main() {
                     let cond_val = vm.eval(&condition); //? get condition result
                     
                     let is_true = match cond_val {
-                        Value::boolObject(b) => b,           // if bool just take his value
-                        Value::floatObject(f) => f != 0.0,    
-                        Value::intObject(n) => n != 0,        // zero is False
+                        Value::boolObject(b) => b.read().unwrap().value,           // if bool just take his value
+                        Value::floatObject(f) => f.read().unwrap().to_bool(),    
+                        Value::intObject(n) => n.read().unwrap().to_bool(),        // zero is False
                         Value::NoneObject => false,                // None is False
                         _ => true,                                 // Строки и прочее - true
                     };
@@ -94,8 +109,8 @@ fn main() {
                         
                         // check to true
                         let is_true = match cond_val {
-                            Value::boolObject(b) => b,
-                            Value::intObject(n) => n != 0,
+                            Value::boolObject(b) => b.read().unwrap().value,
+                            Value::intObject(n) => n.read().unwrap().to_bool(),
                             Value::NoneObject => false,
                             _ => true,
                         };
